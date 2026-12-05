@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>AUDIOCHECK</title></head><body>
+<pre id="out">running</pre>
+<script src="../content/audio-manifest.js"></script>
+<script>
+(function(){
+  var keys = Object.keys(AUDIO||{});
+  var sample = [keys[0], keys[10], keys[100], keys[400], keys[keys.length-1]];
+  var res = [], done = 0;
+  sample.forEach(function(k){
+    var a = new Audio('../' + AUDIO[k]);
+    a.preload = 'metadata';
+    var t = setTimeout(function(){ if(!a.duration){ res.push('TIMEOUT ' + k.slice(0,30)); finish(); } }, 8000);
+    a.onloadedmetadata = function(){ clearTimeout(t); res.push('ok dur=' + a.duration.toFixed(2) + ' ' + k.slice(0,30)); finish(); };
+    a.onerror = function(){ clearTimeout(t); res.push('ERROR ' + k.slice(0,30) + ' ' + AUDIO[k]); finish(); };
+  });
+  function finish(){ if(++done === sample.length){ document.getElementById('out').textContent = res.join('\n') + '\nRESULT: ' + (res.every(function(r){return r.indexOf('ok ')===0;}) ? 'PASS' : 'FAIL'); document.title = 'done'; } }
+})();
+</script></body></html>

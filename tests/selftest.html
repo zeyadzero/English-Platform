@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>SELFTEST</title>
+<link rel="stylesheet" href="../assets/app.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="brand" href="#/home"><span class="brand-mark">En</span><span class="brand-txt">English</span></a>
+  <nav class="nav" id="nav">
+    <a href="#/home" data-nav="home">الرئيسية</a>
+    <a href="#/course" data-nav="course">الكورس</a>
+    <a href="#/review" data-nav="review">مراجعة <span class="pill" id="duePill" hidden>0</span></a>
+    <a href="#/progress" data-nav="progress">تقدمي</a>
+  </nav>
+  <div class="topbar-right"><span class="streak" id="streakChip">🔥 <b id="streakNum">0</b></span>
+  <button class="icon-btn" id="themeBtn" type="button">◐</button></div>
+</div></header>
+<div class="banner" id="audioBanner" hidden></div>
+<main id="main" class="wrap"></main>
+<div class="toast" id="toast" hidden></div>
+<pre id="out" style="white-space:pre-wrap;padding:20px;font-family:monospace;direction:ltr;text-align:left"></pre>
+
+<script src="../content/curriculum.js"></script>
+<script src="../content/lessons/a1-u1.js"></script>
+<script src="../content/lessons/a1-u2.js"></script>
+<script src="../content/lessons/a1-u3.js"></script>
+<script src="../content/lessons/a1-u4.js"></script>
+<script src="../content/lessons/a2-u5.js"></script>
+<script src="../content/lessons/a2-u6.js"></script>
+<script src="../content/lessons/a2-u7a.js"></script>
+<script src="../content/lessons/a2-u7b.js"></script>
+<script src="../content/lessons/b1-u8.js"></script>
+<script src="../content/lessons/b1-u9.js"></script>
+<script src="../content/lessons/b1-u10.js"></script>
+<script src="../content/lessons/b2-u11.js"></script>
+<script src="../content/lessons/b2-u12.js"></script>
+<script src="../content/lessons/b2-u13.js"></script>
+<script src="../content/lessons/c1-u14.js"></script>
+<script src="../content/lessons/c1-u15.js"></script>
+<script src="../content/lessons/c1-u16.js"></script>
+<script src="../content/placement.js"></script>
+<script src="../content/audio-manifest.js"></script>
+<script src="../assets/js/text.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/speech.js"></script>
+<script src="../assets/js/exercises.js"></script>
+<script src="../assets/js/views.js"></script>
+<script src="../assets/js/app.js"></script>
+<script>
+/* اختبار ذاتي: يشغّل التطبيق كله في متصفح حقيقي ويمشي على كل خطوة */
+(function () {
+  var log = [], fails = 0;
+  function ok(name, cond, extra) {
+    if (!cond) { fails++; log.push('FAIL ' + name + (extra ? ' :: ' + extra : '')); }
+    else log.push('ok   ' + name);
+  }
+  function run() {
+    try {
+      // ---------- البيانات ----------
+      ok('lessons=66', window.LESSONS.length === 66, 'got ' + window.LESSONS.length);
+      var byLevel = {};
+      window.LESSONS.forEach(function (l) { byLevel[l.level] = (byLevel[l.level] || 0) + 1; });
+      ok('levels A1-C1', byLevel.A1 === 14 && byLevel.A2 === 14 && byLevel.B1 === 12 && byLevel.B2 === 14 && byLevel.C1 === 12, JSON.stringify(byLevel));
+      var audioKeys = Object.keys(window.AUDIO || {});
+      ok('audio manifest > 900', audioKeys.length > 900, 'got ' + audioKeys.length);
+      var need = 0, have = 0;
+      window.LESSONS.forEach(function (l) {
+        (l.listen || []).forEach(function (i) { need++; if (Speech.hasFile(i.t)) have++; });
+        (l.dictate || []).forEach(function (t) { need++; if (Speech.hasFile(t)) have++; });
+        (l.speak || []).forEach(function (t) { need++; if (Speech.hasFile(t)) have++; });
+        (l.recall || []).forEach(function (r) { need++; if (Speech.hasFile(r.en)) have++; });
+        if (l.read) { need++; if (Speech.hasFile(l.read.text)) have++; }
+      });
+      ok('audio coverage (listen/dictate/speak/recall/reading)', have === need, have + '/' + need);
+
+      // ---------- text.js ----------
+      var d1 = Txt.diffWords('I have worked here for two years.', 'i have work here for two year');
+      ok('diff: differences detected', (d1.miss.length + d1.near.length) >= 2, JSON.stringify([d1.miss, d1.near.length]));
+      var d2 = Txt.diffWords('My name is Zeyad.', 'My name is Zyad.');
+      ok('diff: near-miss marked', d2.near.length === 1, JSON.stringify(d2.near));
+      var d3 = Txt.diffWords("I don't like coffee.", 'I do not like coffee.');
+      ok('diff: contraction normalised', d3.score === 1, JSON.stringify(d3));
+      var cw = Txt.checkWriting('i am student in giza', { must: ['am'], minWords: 4, sample: 'I am a student in Giza.' });
+      ok('writing: catches capital i', cw.findings.some(function (f) { return /capital|I/.test(f.msg); }), JSON.stringify(cw.findings));
+      ok('writing: catches missing article/punct', cw.findings.length >= 2, cw.findings.length);
+      var cw2 = Txt.checkWriting('I am a student in Giza.', { must: ['am'], minWords: 4 });
+      ok('writing: clean sentence scores high', cw2.score > 0.95, cw2.score);
+      var cw3 = Txt.checkWriting('He go to school every day.', { minWords: 4 });
+      ok('writing: subject-verb agreement', cw3.findings.some(function (f) { return /اتفاق/.test(f.msg); }), JSON.stringify(cw3.findings));
+      var sp = Txt.speechScore('The server is down.', 'the server is down');
+      ok('speech score high on match', sp.score > 0.9, sp.score);
+
+      // ---------- store / SRS ----------
+      localStorage.clear();
+      var c = Store.addCard({ key: 'v|t|test', type: 'v', lesson: 't', front: 'test', back: 'اختبار' });
+      ok('srs: card due now', Store.dueCards().length === 1);
+      Store.gradeCard(c.key, 2);
+      ok('srs: good -> future due', Store.dueCards().length === 0);
+      var card = Store.state.srs['v|t|test'];
+      ok('srs: interval >= 1 day', card.interval >= 1, card.interval);
+      Store.gradeCard(c.key, 0);
+      ok('srs: again -> short interval + lapse', card.lapses === 1 && card.interval < 0.01 && (card.due - Date.now()) < 15 * 60000, card.interval + ' / ' + (card.due - Date.now()));
+
+      // ---------- الشاشات ----------
+      location.hash = '#/home'; App.route();
+      ok('home renders', document.querySelector('#main h1') !== null);
+      location.hash = '#/course'; App.route();
+      ok('course renders lessons', document.querySelectorAll('.lesson-item').length === window.LESSONS.length, document.querySelectorAll('.lesson-item').length);
+      location.hash = '#/progress'; App.route();
+      ok('progress renders', document.querySelector('#main .heat') !== null);
+      location.hash = '#/settings'; App.route();
+      ok('settings renders', document.querySelectorAll('#main table.t tr').length >= 4);
+      location.hash = '#/review'; App.route();
+      ok('review renders empty state', /مفيش كروت/.test(document.getElementById('main').textContent));
+      location.hash = '#/placement'; App.route();
+      ok('placement intro', /اختبار تحديد المستوى/.test(document.getElementById('main').textContent));
+
+      // ---------- اختبار كل نوع تمرين على حدة ----------
+      var got = [];
+      function fakeApi() {
+        return { lesson: { id: 'test-lesson' }, next: function (s, o) { got.push({ s: s, o: o }); },
+          record: function () {}, lessonScore: function () { return 1; }, nextLesson: function () { return null; } };
+      }
+      function mount(type, data) {
+        var n = Ex.render[type]({ type: type, key: 'k', data: data, i: 0, total: 1 }, fakeApi());
+        document.body.appendChild(n);
+        return n;
+      }
+      var n1 = mount('listen', { t: 'The meeting is at nine.', q: 'When is the meeting?', o: ['At nine', 'At ten', 'At noon'], a: 0 });
+      n1.querySelector('[data-i="0"]').click();
+      ok('listen: correct answer -> ok feedback', !!n1.querySelector('.fb.ok'), n1.querySelector('.fb') && n1.querySelector('.fb').className);
+      ok('listen: next enabled after answer', !!n1.querySelector('#nx'));
+      n1.remove();
+      var n2 = mount('listen', { t: 'The meeting is at nine.', q: 'When is the meeting?', o: ['At nine', 'At ten', 'At noon'], a: 0 });
+      n2.querySelector('[data-i="1"]').click();
+      ok('listen: wrong answer -> bad feedback + shows answer', !!n2.querySelector('.fb.bad') && /At nine/.test(n2.querySelector('.fb').textContent));
+      n2.remove();
+      var n3 = mount('read', { title: 'T', text: 'Some text here for reading.', qs: [{ q: 'Q1?', o: ['a', 'b', 'c'], a: 1, why: 'because' }] });
+      n3.querySelector('[data-i="1"]').click();
+      ok('read: question feedback', !!n3.querySelector('.fb.ok') && !!n3.querySelector('#nx'));
+      n3.remove();
+      var n4 = mount('dictate', 'My name is Sara.');
+      n4.querySelector('#in').value = 'My name is Sara.';
+      n4.querySelector('#chk').click();
+      ok('dictate: exact text -> ok', !!n4.querySelector('.fb.ok'), n4.querySelector('.fb') && n4.querySelector('.fb').textContent.slice(0, 40));
+      n4.remove();
+      var n5 = mount('dictate', 'My name is Sara.');
+      n5.querySelector('#in').value = 'my nam is sara';
+      n5.querySelector('#chk').click();
+      ok('dictate: wrong text -> not ok + diff', !!n5.querySelector('.fb.bad') && !!n5.querySelector('.word-diff'));
+      n5.remove();
+      var n6 = mount('recall', { ar: 'اسمي زياد.', en: 'My name is Zeyad.' });
+      n6.querySelector('#in').value = 'my name is zeyad';
+      n6.querySelector('#chk').click();
+      ok('recall: correct english -> ok', !!n6.querySelector('.fb.ok'));
+      n6.remove();
+      var n7 = mount('write', { task: 'Write about yourself.', must: ['i am'], minWords: 4, sample: 'I am a student.' });
+      n7.querySelector('#ta').value = 'I am a student.';
+      n7.querySelector('#chk').click();
+      ok('write: sample text -> ok tone', !!n7.querySelector('.fb.ok'), n7.querySelector('.fb') && n7.querySelector('.fb').className);
+      n7.remove();
+      var n8 = mount('write', { task: 'Write about yourself.', must: ['i am'], minWords: 4, sample: 'I am a student.' });
+      n8.querySelector('#ta').value = 'i is student';
+      n8.querySelector('#chk').click();
+      ok('write: bad text -> findings listed', !!n8.querySelector('.fb.bad') && n8.querySelectorAll('.fb li').length >= 2, n8.querySelectorAll('.fb li').length);
+      n8.remove();
+      var n9 = mount('speak', 'Hello, my name is Zeyad.');
+      ok('speak: renders mic or fallback', !!(n9.querySelector('#mic') || n9.querySelector('#rec')), n9.innerHTML.slice(0, 60));
+      ok('speak: has skip', !!n9.querySelector('#skipSpk'));
+      n9.remove();
+      var n0 = mount('watch', { id: 'a1-01' });
+      ok('watch: renders video + continue', !!n0.querySelector('video') && !!n0.querySelector('#go'), n0.innerHTML.slice(0, 60));
+      n0.querySelector('video').dispatchEvent(new Event('error'));
+      ok('watch: missing video auto-skips', got.some(function (g) { return g.o; }), JSON.stringify(got));
+      n0.remove();
+      var n10 = mount('vocab', { id: 'x', vocab: [{ w: 'hello', ar: 'أهلاً', pos: 'excl', ex: 'Hello there.' }] });
+      ok('vocab: card + audio buttons', n10.querySelectorAll('.voc').length === 1 && n10.querySelectorAll('[data-say]').length >= 2);
+      n10.remove();
+
+      // ---------- الجولة على كل الدروس ----------
+      var stepTypes = {}, interactions = 0, renderErrors = [];
+      window.LESSONS.forEach(function (lesson) {
+        location.hash = '#/lesson/' + lesson.id;
+        try { App.route(); } catch (e) { renderErrors.push(lesson.id + ': ' + e.message); return; }
+        var guard = 0;
+        while (guard++ < 60) {
+          var card = document.querySelector('#main .step-card');
+          if (!card) { renderErrors.push(lesson.id + ': no step card at ' + guard); break; }
+          var kicker = (card.querySelector('.step-kicker') || {}).textContent || '';
+          var kind = kicker.split('·')[0].trim();
+          stepTypes[kind] = (stepTypes[kind] || 0) + 1;
+
+          if (card.querySelector('#go')) { card.querySelector('#go').click(); interactions++; continue; }
+          var live = card.querySelector('.opt:not([disabled])');
+          if (live) { live.click(); interactions++; }
+          if (card.querySelector('#chk')) {
+            var inp = card.querySelector('input[type=text], textarea');
+            var target = '';
+            if (kind.indexOf('إملاء') === 0 || kind.indexOf('تسميع') === 0) {
+              var st = card.querySelector('.step-kicker').textContent;
+              // املأ بالحل الصح من بيانات الدرس عبر الفهرس
+            }
+            if (inp) { inp.value = 'test sentence here'; interactions++; }
+            card.querySelector('#chk').click(); interactions++;
+          }
+          var nx = document.querySelector('#main .step-card #nx');
+          if (nx) { nx.click(); interactions++; }
+          else if (!card.querySelector('.opt') && !card.querySelector('#chk') && !card.querySelector('#go')) {
+            // خطوة نطق: استخدم زر التخطي لو موجود، وإلا اقف
+            var skip = card.querySelector('#skipSpk') || card.querySelector('#skip');
+            if (skip) { skip.click(); interactions++; }
+            else break;
+          }
+        }
+        if (guard >= 60) renderErrors.push(lesson.id + ': too many steps');
+      });
+      ok('all lessons walkthrough: no render errors', renderErrors.length === 0, renderErrors.slice(0, 3).join(' | '));
+      ok('step types covered', !!stepTypes['استماع'] && !!stepTypes['قراءة'] && !!stepTypes['كتابة'] && !!stepTypes['إملاء'] && !!stepTypes['تسميع'] && !!stepTypes['نطق'] && !!stepTypes['المفردات'], JSON.stringify(stepTypes));
+      ok('interactions > 300', interactions > 300, interactions);
+
+      // ---------- نتائج المسار ----------
+      var done = window.LESSONS.filter(function (l) { return (Store.state.lessons[l.id] || {}).done; }).length;
+      ok('lessons marked done after walkthrough', done >= window.LESSONS.length, 'done=' + done);
+      ok('answers recorded', Store.state.stats.answers > 200, Store.state.stats.answers);
+      ok('srs cards created', Store.allCards().length > 40, Store.allCards().length);
+
+      // ---------- المراجعة ----------
+      location.hash = '#/review'; App.route();
+      var flash = document.querySelector('#main .flash');
+      ok('review has a card', !!flash);
+      if (flash) {
+        flash.click();
+        var grade = document.querySelector('#main [data-g="2"]');
+        ok('review reveal shows grade buttons', !!grade);
+        if (grade) { grade.click(); interactions++; }
+      }
+
+      // ---------- تحديد المستوى ----------
+      location.hash = '#/placement'; App.route();
+      var start = document.getElementById('s');
+      start.click();
+      var g2 = 0;
+      while (g2++ < 40) {
+        var opt = document.querySelector('#main .opt');
+        if (!opt) break;
+        opt.click();
+      }
+      ok('placement completes', /مستواك/.test(document.getElementById('main').textContent));
+      ok('placement saved', !!Store.state.placement);
+
+      // ---------- الحفظ ----------
+      Store.saveNow();
+      var raw = localStorage.getItem('englishFromZero.v1');
+      ok('state persisted', !!raw && raw.length > 1000, raw ? raw.length : 0);
+
+    } catch (e) {
+      fails++;
+      log.push('EXCEPTION ' + e.message + ' @ ' + (e.stack || '').split('\n')[1]);
+    }
+    log.push('');
+    log.push(fails === 0 ? 'RESULT: PASS' : 'RESULT: FAIL (' + fails + ')');
+    document.getElementById('out').textContent = log.join('\n');
+    document.title = fails === 0 ? 'PASS' : 'FAIL-' + fails;
+  }
+  setTimeout(run, 300);
+})();
+</script>
+</body>
+</html>
